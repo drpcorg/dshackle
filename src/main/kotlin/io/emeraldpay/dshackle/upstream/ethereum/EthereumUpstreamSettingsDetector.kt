@@ -17,6 +17,15 @@ import java.util.concurrent.atomic.AtomicInteger
 const val ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 const val HL_NATIVE_TX_FROM_MAINNET = "0x2222222222222222222222222222222222222222"
 
+// 0x2222… is only the HYPE sender; any system tx sits at the block start and uses no gas
+internal fun isHlSystemTxReceipt(receipt: JsonNode): Boolean {
+    if (receipt.get("from")?.asText() == HL_NATIVE_TX_FROM_MAINNET) {
+        return true
+    }
+    val cumulativeGasUsed = receipt.get("cumulativeGasUsed")?.asText()?.removePrefix("0x") ?: return false
+    return cumulativeGasUsed.isNotEmpty() && cumulativeGasUsed.all { it == '0' }
+}
+
 class EthereumUpstreamSettingsDetector(
     private val _upstream: Upstream,
     private val chain: Chain,
@@ -189,11 +198,10 @@ class EthereumUpstreamSettingsDetector(
         if (chain != Chain.HYPERLIQUID__MAINNET) {
             return Flux.empty()
         }
-        val hlNativeTxFrom = HL_NATIVE_TX_FROM_MAINNET
         if (detectCounter.get() % 5 != 1) {
             return Flux.empty() // reduce frequency of detection
         }
-        val blocksToCheck = 300 // as of now, native tx occurs about once in 30 blocks on average, have 10x leeway here...
+        val blocksToCheck = 300 // about every third block holds a system tx
         return upstream.getIngressReader().read(
             ChainRequest(
                 "eth_blockNumber",
@@ -216,16 +224,7 @@ class EthereumUpstreamSettingsDetector(
                     it.requireResult()
                 }.flatMap { receiptsBytes ->
                     val receiptsJson = Global.objectMapper.readValue(receiptsBytes, JsonNode::class.java)
-                    var foundHlNativeTx = false
-                    if (receiptsJson.isArray) {
-                        receiptsJson.forEach { receipt ->
-                            val from = receipt.get("from")?.asText()
-                            if (from == hlNativeTxFrom) { // system topup transaction
-                                foundHlNativeTx = true
-                            }
-                        }
-                    }
-                    Mono.just(foundHlNativeTx)
+                    Mono.just(receiptsJson.isArray && receiptsJson.any { isHlSystemTxReceipt(it) })
                 }.onErrorResume {
                     log.error("${upstream.getId()} Error during HL native tx detection: ${it.message}")
                     Mono.empty()
