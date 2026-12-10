@@ -68,7 +68,7 @@ open class RecursiveLowerBound(
 
     fun recursiveDetectLowerBoundWithOffset(maxLimit: Int, hasData: (Long) -> Mono<ChainResponse>): Flux<LowerBoundData> {
         val visitedBlocks = HashSet<Long>()
-        return Mono.justOrEmpty(lowerBounds.getLastBound(type)?.lowerBound)
+        return Mono.justOrEmpty(lowerBounds.getLastDetectedBound(type)?.lowerBound)
             .flatMapMany { bound ->
                 // at first, we try to check the current bound to prevent huge calculations
                 hasData(bound!!)
@@ -241,11 +241,11 @@ open class RecursiveLowerBound(
                 val currentHeight = it.getCurrentHeight()
                 if (currentHeight == null) {
                     Mono.empty()
-                } else if (lowerBounds.getLastBound(type) == null) {
+                } else if (lowerBounds.getLastDetectedBound(type) == null) {
                     Mono.just(LowerBoundBinarySearchData(0, currentHeight))
                 } else {
                     // next calculations will be carried out only within the last range
-                    Mono.just(LowerBoundBinarySearchData(lowerBounds.getLastBound(type)!!.lowerBound, currentHeight))
+                    Mono.just(LowerBoundBinarySearchData(lowerBounds.getLastDetectedBound(type)!!.lowerBound, currentHeight))
                 }
             }
     }

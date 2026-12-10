@@ -21,38 +21,49 @@ abstract class LowerBoundDetector(
     fun detectLowerBound(manualBoundsService: ManualLowerBoundService): Flux<LowerBoundData> {
         val notProcessing = AtomicBoolean(true)
 
-        return Flux.merge(
-            lowerBoundSink.asFlux(),
-            Flux.interval(
-                Duration.ofSeconds(15),
-                Duration.ofMinutes(period()),
-            )
-                .filter { notProcessing.get() }
-                .flatMap {
-                    if (types() == manualBoundsService.manualBoundTypes()) {
-                        Flux.fromIterable(types())
-                            .mapNotNull { manualBoundsService.manualLowerBound(it) }
-                    } else {
-                        notProcessing.set(false)
-                        Flux.merge(
-                            internalDetectLowerBound()
-                                .filter { !manualBoundsService.hasManualBound(it.type) }
-                                .onErrorResume { Mono.just(LowerBoundData.default()) }
-                                .switchIfEmpty(Flux.just(LowerBoundData.default()))
-                                .doFinally { notProcessing.set(true) },
-                            Flux.fromIterable(types())
-                                .mapNotNull { manualBoundsService.manualLowerBound(it) },
-                        )
-                    }
-                },
-        )
+        // a bound from a failed client call only raises the bound, never to 1 or over a manual one;
+        // it is provisional: the next detected value replaces it, even a lower one
+        val provisional = lowerBoundSink.asFlux()
             .filter {
-                (it.lowerBound >= (lowerBounds.getLastBound(it.type)?.lowerBound ?: 0)) || it.lowerBound == 1L
+                !manualBoundsService.hasManualBound(it.type) &&
+                    it.lowerBound > maxOf(lowerBounds.getLastBound(it.type)?.lowerBound ?: 0, 1L)
+            }
+            .map {
+                lowerBounds.updateBound(it, provisional = true)
+                it
+            }
+
+        val detected = Flux.interval(
+            Duration.ofSeconds(15),
+            Duration.ofMinutes(period()),
+        )
+            .filter { notProcessing.get() }
+            .flatMap {
+                if (types() == manualBoundsService.manualBoundTypes()) {
+                    Flux.fromIterable(types())
+                        .mapNotNull { manualBoundsService.manualLowerBound(it) }
+                } else {
+                    notProcessing.set(false)
+                    Flux.merge(
+                        internalDetectLowerBound()
+                            .filter { !manualBoundsService.hasManualBound(it.type) }
+                            .onErrorResume { Mono.just(LowerBoundData.default()) }
+                            .switchIfEmpty(Flux.just(LowerBoundData.default()))
+                            .doFinally { notProcessing.set(true) },
+                        Flux.fromIterable(types())
+                            .mapNotNull { manualBoundsService.manualLowerBound(it) },
+                    )
+                }
+            }
+            .filter {
+                (it.lowerBound >= (lowerBounds.getLastDetectedBound(it.type)?.lowerBound ?: 0)) || it.lowerBound == 1L
             }
             .map {
                 lowerBounds.updateBound(it)
                 it
             }
+
+        return Flux.merge(provisional, detected)
     }
 
     // in minutes
@@ -61,7 +72,7 @@ abstract class LowerBoundDetector(
     protected abstract fun internalDetectLowerBound(): Flux<LowerBoundData>
 
     protected fun lowerBoundFrom(lowerBoundFrom: LowerBoundData, newType: LowerBoundType): LowerBoundData {
-        val currentBound = lowerBounds.getLastBound(newType)
+        val currentBound = lowerBounds.getLastDetectedBound(newType)
         if (currentBound == null || lowerBoundFrom.lowerBound >= currentBound.lowerBound) {
             return lowerBoundFrom.copy(type = newType)
         }

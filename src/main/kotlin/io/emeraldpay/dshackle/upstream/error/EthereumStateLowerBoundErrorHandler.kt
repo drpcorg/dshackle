@@ -1,7 +1,7 @@
 package io.emeraldpay.dshackle.upstream.error
 
 import io.emeraldpay.dshackle.upstream.ChainRequest
-import io.emeraldpay.dshackle.upstream.ethereum.EthereumLowerBoundStateDetector.Companion.stateErrors
+import io.emeraldpay.dshackle.upstream.ethereum.EthereumLowerBoundStateDetector.Companion.prunedStateErrors
 import io.emeraldpay.dshackle.upstream.lowerbound.LowerBoundType
 
 object EthereumStateLowerBoundErrorHandler : EthereumLowerBoundErrorHandler() {
@@ -22,7 +22,7 @@ object EthereumStateLowerBoundErrorHandler : EthereumLowerBoundErrorHandler() {
 
     override fun canHandle(request: ChainRequest, errorMessage: String?): Boolean {
         return !(errorMessage?.contains("execution reverted") ?: false) &&
-            stateErrors.any { errorMessage?.contains(it) ?: false } &&
+            prunedStateErrors.any { errorMessage?.contains(it) ?: false } &&
             applicableMethods.contains(request.method)
     }
 

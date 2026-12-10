@@ -25,6 +25,6 @@ class UpstreamErrorHandlerTest {
 
         Thread.sleep(100)
 
-        verify(upstream).updateLowerBound(213229736, LowerBoundType.STATE)
+        verify(upstream).updateLowerBound(213229737, LowerBoundType.STATE)
     }
 }

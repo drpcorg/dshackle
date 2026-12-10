@@ -20,13 +20,32 @@ class LowerBounds(
 
     private val lowerBounds = ConcurrentHashMap<LowerBoundType, LowerBoundCoeffs>()
 
-    fun updateBound(newBound: LowerBoundData) {
+    // last bound found by detection or set manually; provisional bounds from failed calls are not here
+    private val detectedBounds = ConcurrentHashMap<LowerBoundType, LowerBoundData>()
+    private val provisionalTypes = ConcurrentHashMap.newKeySet<LowerBoundType>()
+
+    fun updateBound(newBound: LowerBoundData, provisional: Boolean = false) {
+        val replacesProvisional = if (provisional) {
+            provisionalTypes.add(newBound.type)
+            false
+        } else {
+            detectedBounds[newBound.type] = newBound
+            provisionalTypes.remove(newBound.type)
+        }
         if (lowerBounds.containsKey(newBound.type)) {
             val lowerBoundCoeffs = lowerBounds[newBound.type]!!
             val lastBound = lowerBoundCoeffs.getLastBound()
 
-            // we add only bounds with different timestamps
-            if (newBound.timestamp != lastBound.timestamp) {
+            if (provisional || replacesProvisional) {
+                // provisional bounds and the detection replacing them restart the prediction, even in the same second
+                lowerBoundCoeffs.updateCoeffs(
+                    if (newBound.lowerBound == 1L) 0.0 else averageSpeed,
+                    if (newBound.lowerBound == 1L) 1.0 else calculateB(newBound),
+                )
+                lowerBoundCoeffs.clearBounds()
+                lowerBoundCoeffs.addBound(newBound)
+            } else if (newBound.timestamp != lastBound.timestamp) {
+                // we add only bounds with different timestamps
                 if (newBound.lowerBound == 1L) {
                     // this is the fully archival node, so there is no need to accumulate bounds and calculate the coeffs
                     lowerBoundCoeffs.updateCoeffs(0.0, 1.0)
@@ -83,6 +102,10 @@ class LowerBounds(
 
     fun getLastBound(type: LowerBoundType): LowerBoundData? {
         return lowerBounds[type]?.getLastBound()
+    }
+
+    fun getLastDetectedBound(type: LowerBoundType): LowerBoundData? {
+        return detectedBounds[type]
     }
 
     fun getAllBounds(type: LowerBoundType): List<LowerBoundData> {
