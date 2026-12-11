@@ -29,7 +29,11 @@ class EthereumLowerBoundStateDetector(
                 Regex("state .+ is not available"),
             ),
         ),
+        retest = true,
     )
+
+    // trace bounds are a copy of state bounds, a state probe can't re-test them
+    override fun retestedTypes(): Set<LowerBoundType> = setOf(LowerBoundType.STATE)
 
     @Volatile
     private var supportsStateOverride: Boolean? = null

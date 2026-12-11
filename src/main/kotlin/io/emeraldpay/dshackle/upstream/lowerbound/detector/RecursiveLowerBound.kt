@@ -20,11 +20,13 @@ open class RecursiveLowerBound(
     protected val nonRetryableErrors: Set<String>,
     protected val lowerBounds: LowerBounds,
     protected val nonRetryableErrorPatters: Set<Regex> = setOf(),
+    // split the plain search at the bound in use first, so it is re-tested every cycle
+    private val retest: Boolean = false,
 ) {
     protected val log = LoggerFactory.getLogger(this::class.java)
 
     fun recursiveDetectLowerBound(hasData: (Long) -> Mono<ChainResponse>): Flux<LowerBoundData> {
-        return initialRange()
+        return (if (retest) splitAtCurrentBound(hasData) else initialRange())
             .expand { data ->
                 if (data.found) {
                     Mono.empty()
@@ -68,7 +70,7 @@ open class RecursiveLowerBound(
 
     fun recursiveDetectLowerBoundWithOffset(maxLimit: Int, hasData: (Long) -> Mono<ChainResponse>): Flux<LowerBoundData> {
         val visitedBlocks = HashSet<Long>()
-        return Mono.justOrEmpty(lowerBounds.getLastDetectedBound(type)?.lowerBound)
+        return Mono.justOrEmpty(lowerBounds.getLastBound(type)?.lowerBound)
             .flatMapMany { bound ->
                 // at first, we try to check the current bound to prevent huge calculations
                 hasData(bound!!)
@@ -235,17 +237,34 @@ open class RecursiveLowerBound(
             }
     }
 
+    // the first split is at the bound in use (a live one included), not the middle: the block below it
+    // picks the side, so a bound from a failed call is checked and the bound can also go down
+    private fun splitAtCurrentBound(hasData: (Long) -> Mono<ChainResponse>): Mono<LowerBoundBinarySearchData> {
+        val current = lowerBounds.getLastBound(type)
+        val head = upstream.getHead().getCurrentHeight()
+        if (current == null || current.lowerBound <= 1 || head == null || current.lowerBound > head) {
+            return initialRange()
+        }
+        lowerBounds.setSplitBound(current)
+        val below = current.lowerBound - 1
+        return hasData(below)
+            .retryWhen(retrySpec(below, nonRetryableErrors))
+            .flatMap(ChainResponse::requireResult)
+            .map { LowerBoundBinarySearchData(0, below - 1, below) }
+            .onErrorReturn(LowerBoundBinarySearchData(current.lowerBound, head))
+    }
+
     protected open fun initialRange(): Mono<LowerBoundBinarySearchData> {
         return Mono.just(upstream.getHead())
             .flatMap {
                 val currentHeight = it.getCurrentHeight()
                 if (currentHeight == null) {
                     Mono.empty()
-                } else if (lowerBounds.getLastDetectedBound(type) == null) {
+                } else if (lowerBounds.getLastBound(type) == null) {
                     Mono.just(LowerBoundBinarySearchData(0, currentHeight))
                 } else {
                     // next calculations will be carried out only within the last range
-                    Mono.just(LowerBoundBinarySearchData(lowerBounds.getLastDetectedBound(type)!!.lowerBound, currentHeight))
+                    Mono.just(LowerBoundBinarySearchData(lowerBounds.getLastBound(type)!!.lowerBound, currentHeight))
                 }
             }
     }
