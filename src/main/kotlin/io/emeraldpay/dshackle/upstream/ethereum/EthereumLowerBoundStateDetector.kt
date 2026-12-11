@@ -29,7 +29,11 @@ class EthereumLowerBoundStateDetector(
                 Regex("state .+ is not available"),
             ),
         ),
+        retest = true,
     )
+
+    // trace bounds are a copy of state bounds, a state probe can't re-test them
+    override fun retestedTypes(): Set<LowerBoundType> = setOf(LowerBoundType.STATE)
 
     @Volatile
     private var supportsStateOverride: Boolean? = null
@@ -86,7 +90,30 @@ class EthereumLowerBoundStateDetector(
             "but it out-of-bounds",
             "not supported",
             "has been pruned; earliest available is",
+            "pruned history unavailable", // reth family, e.g. op-reth 2.9+
+            "insufficient changesets to revert", // reth family, e.g. op-reth 2.8
         )
+
+        // also sent for blocks a node has not reached or doesn't know, or unrelated to state;
+        // the detector reads them as no data, but a failed client call with them moves no bound
+        private val ambiguousStateErrors = setOf(
+            "header not found",
+            "body not found for block",
+            "request beyond head block",
+            "block not found",
+            "could not find block",
+            "unknown block",
+            "header for hash not found",
+            "after last accepted block",
+            "empty reader set",
+            "No receipts data",
+            "No tx data",
+            "No block data",
+            "but it out-of-bounds",
+            "not supported",
+        )
+
+        val prunedStateErrors = stateErrors - ambiguousStateErrors
     }
 
     override fun period(): Long {

@@ -1,7 +1,7 @@
 package io.emeraldpay.dshackle.upstream.error
 
 import io.emeraldpay.dshackle.upstream.ChainRequest
-import io.emeraldpay.dshackle.upstream.ethereum.EthereumLowerBoundStateDetector.Companion.stateErrors
+import io.emeraldpay.dshackle.upstream.ethereum.EthereumLowerBoundStateDetector.Companion.prunedStateErrors
 import io.emeraldpay.dshackle.upstream.lowerbound.LowerBoundType
 
 object EthereumTraceLowerBoundErrorHandler : EthereumLowerBoundErrorHandler() {
@@ -22,7 +22,7 @@ object EthereumTraceLowerBoundErrorHandler : EthereumLowerBoundErrorHandler() {
 
     private val applicableMethods = zeroTagIndexMethods + firstTagIndexMethods + secondTagIndexMethods
 
-    private val errors = stateErrors
+    private val errors = prunedStateErrors
         .plus(
             setOf(
                 "historical state not available",

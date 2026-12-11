@@ -9,9 +9,12 @@ import org.slf4j.LoggerFactory
 abstract class EthereumLowerBoundErrorHandler : ErrorHandler {
     protected val log = LoggerFactory.getLogger(this::class.java)
 
+    // the block exists but the node hasn't reached it yet: says nothing about pruned data
+    private val notYetErrors = setOf("executed yet", "accepted yet", "during pipeline sync")
+
     override fun handle(upstream: Upstream, request: ChainRequest, errorMessage: String?) {
         try {
-            if (canHandle(request, errorMessage)) {
+            if (canHandle(request, errorMessage) && notYetErrors.none { errorMessage?.contains(it) ?: false }) {
                 parseTagParam(request, tagIndex(request.method))?.let { parsed ->
                     val currentHeight = upstream.getHead().getCurrentHeight()
                     if (currentHeight == null) {
@@ -23,9 +26,9 @@ abstract class EthereumLowerBoundErrorHandler : ErrorHandler {
                         )
                         return@let
                     }
-                    if (parsed > currentHeight) {
+                    if (parsed >= currentHeight) {
                         log.warn(
-                            "Skip {} lower bound update for {}: parsed tag {} exceeds head {}",
+                            "Skip {} lower bound update for {}: parsed tag {} is not below head {}",
                             type(),
                             upstream.getId(),
                             parsed,
@@ -33,7 +36,8 @@ abstract class EthereumLowerBoundErrorHandler : ErrorHandler {
                         )
                         return@let
                     }
-                    upstream.updateLowerBound(parsed, type())
+                    // the failed block has no data, so data can start at the next one at the earliest
+                    upstream.updateLowerBound(parsed + 1, type())
                 }
             }
         } catch (e: RuntimeException) {
