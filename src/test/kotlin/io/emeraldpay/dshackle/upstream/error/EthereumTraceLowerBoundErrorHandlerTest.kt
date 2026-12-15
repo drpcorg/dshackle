@@ -27,7 +27,7 @@ class EthereumTraceLowerBoundErrorHandlerTest {
 
         handler.handle(upstream, request, "missing trie node d5648cc9aef48154159d53800f2f")
 
-        verify(upstream).updateLowerBound(213229736, LowerBoundType.TRACE)
+        verify(upstream).updateLowerBound(213229737, LowerBoundType.TRACE)
     }
 
     @Test
@@ -37,7 +37,7 @@ class EthereumTraceLowerBoundErrorHandlerTest {
 
         handler.handle(upstream, ChainRequest("trace_block", ListParams("0xCB5A0A8")), "block #1 not found")
 
-        verify(upstream).updateLowerBound(213229736, LowerBoundType.TRACE)
+        verify(upstream).updateLowerBound(213229737, LowerBoundType.TRACE)
     }
 
     @Test

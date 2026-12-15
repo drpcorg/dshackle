@@ -20,13 +20,32 @@ class LowerBounds(
 
     private val lowerBounds = ConcurrentHashMap<LowerBoundType, LowerBoundCoeffs>()
 
-    fun updateBound(newBound: LowerBoundData) {
+    // last bound found by detection or set manually; live bounds from failed calls are not here
+    private val detectedBounds = ConcurrentHashMap<LowerBoundType, LowerBoundData>()
+    private val liveTypes = ConcurrentHashMap.newKeySet<LowerBoundType>()
+
+    fun updateBound(newBound: LowerBoundData, live: Boolean = false) {
+        val replacesLive = if (live) {
+            liveTypes.add(newBound.type)
+            false
+        } else {
+            detectedBounds[newBound.type] = newBound
+            liveTypes.remove(newBound.type)
+        }
         if (lowerBounds.containsKey(newBound.type)) {
             val lowerBoundCoeffs = lowerBounds[newBound.type]!!
             val lastBound = lowerBoundCoeffs.getLastBound()
 
-            // we add only bounds with different timestamps
-            if (newBound.timestamp != lastBound.timestamp) {
+            if (live || replacesLive) {
+                // live bounds and the detection replacing them restart the prediction, even in the same second
+                lowerBoundCoeffs.updateCoeffs(
+                    if (newBound.lowerBound == 1L) 0.0 else averageSpeed,
+                    if (newBound.lowerBound == 1L) 1.0 else calculateB(newBound),
+                )
+                lowerBoundCoeffs.clearBounds()
+                lowerBoundCoeffs.addBound(newBound)
+            } else if (newBound.timestamp != lastBound.timestamp) {
+                // we add only bounds with different timestamps
                 if (newBound.lowerBound == 1L) {
                     // this is the fully archival node, so there is no need to accumulate bounds and calculate the coeffs
                     lowerBoundCoeffs.updateCoeffs(0.0, 1.0)
@@ -84,6 +103,22 @@ class LowerBounds(
     fun getLastBound(type: LowerBoundType): LowerBoundData? {
         return lowerBounds[type]?.getLastBound()
     }
+
+    fun getLastDetectedBound(type: LowerBoundType): LowerBoundData? {
+        return detectedBounds[type]
+    }
+
+    // the last bound came from a failed client call
+    fun isLive(type: LowerBoundType): Boolean = type in liveTypes
+
+    // the bound the last re-testing search split at
+    private val splitBounds = ConcurrentHashMap<LowerBoundType, LowerBoundData>()
+
+    fun setSplitBound(bound: LowerBoundData) {
+        splitBounds[bound.type] = bound
+    }
+
+    fun getSplitBound(type: LowerBoundType): LowerBoundData? = splitBounds[type]
 
     fun getAllBounds(type: LowerBoundType): List<LowerBoundData> {
         return lowerBounds[type]?.lowerBounds?.toList() ?: emptyList()
