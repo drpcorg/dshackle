@@ -1,0 +1,47 @@
+name: Lint workflows
+
+on:
+  pull_request:
+    paths:
+      - ".github/**"
+  push:
+    branches:
+      - master
+    paths:
+      - ".github/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arbitre:
+    name: arbitre
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install arbitre
+        env:
+          ARBITRE_VERSION: 3.0.0
+          # sha256 of the linux_amd64 archive, from the release's
+          # arbitre_<version>_checksums.txt.
+          ARBITRE_SHA256: 044b6c032ca208eb68f1a0d2f811ccf212d9cc1b7579ea1b850db130bf358a6d
+        run: |
+          tgz="arbitre_${ARBITRE_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLo "${RUNNER_TEMP}/${tgz}" "https://github.com/jdx/arbitre/releases/download/v${ARBITRE_VERSION}/${tgz}"
+          echo "${ARBITRE_SHA256}  ${RUNNER_TEMP}/${tgz}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${tgz}" -C "${RUNNER_TEMP}" arbitre
+
+      # Checks every workflow, composite action and dependabot.yml of the
+      # repo; any finding fails the job and shows as a PR annotation.
+      - name: Run arbitre
+        run: |
+          "${RUNNER_TEMP}/arbitre" --format github --strict-exit
