@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
+# arbitre (https://arbitre.jdx.dev): GitHub Actions linter, run in CI by
+# .github/workflows/arbitre.yml. Locally: `arbitre` from the repo root.
+# Why a rule fired: `arbitre --explain <rule-id>`. To silence a finding on
+# purpose, put `# arbitre ignore=<rule-id>` with the reason on the line above.
+profile: default
+
+# The default GITHUB_TOKEN is read-only.
+assume-default-permissions: restricted

@@ -8,6 +8,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "master"
     open-pull-requests-limit: 10
     labels:
@@ -24,6 +26,8 @@ updates:
     directory: "/foundation"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "master"
     open-pull-requests-limit: 5
     labels:
@@ -40,6 +44,8 @@ updates:
     directory: "/buildSrc"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "master"
     open-pull-requests-limit: 5
     labels:
@@ -56,6 +62,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "master"
     open-pull-requests-limit: 5
     labels:
@@ -67,6 +75,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "master"
     open-pull-requests-limit: 5
     labels:

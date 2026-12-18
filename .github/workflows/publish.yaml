@@ -7,9 +7,16 @@ on:
 permissions:
   contents: read
 
+# Publishing is never cancelled. One group per tag, so a release can neither
+# cancel nor replace the pending run of another tag.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish-docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,6 +30,10 @@ jobs:
       - name: Setup gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
+          # Release builds never restore a cache: a poisoned cache entry
+          # would end up in the published artifacts.
+          cache-disabled: true
+          # Keeps the open-source cache if the cache is ever turned back on.
           cache-provider: basic
       - name: Upload to Docker
         run: make jib
@@ -32,6 +43,7 @@ jobs:
 
   publish-github:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write # upload the zip asset to the GitHub release
     steps:
@@ -47,14 +59,14 @@ jobs:
       - name: Setup gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
+          # Release builds never restore a cache: a poisoned cache entry
+          # would end up in the published artifacts.
+          cache-disabled: true
+          # Keeps the open-source cache if the cache is ever turned back on.
           cache-provider: basic
       - name: Build zip
         run: make distZip
       - name: Upload Release
-        id: upload-release-asset
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          tag: ${{ github.ref }}
-          file: ./build/distributions/*.zip
-          file_glob: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" ./build/distributions/*.zip --repo "$GITHUB_REPOSITORY"
