@@ -5,10 +5,10 @@ jackson = "2.21.3"
 grpc = "1.81.0"
 spring-boot = "4.0.6"
 reactor = "3.8.5"
-netty = "4.2.13.Final"
-netty-tcnative = "2.0.77.Final"
+netty = "4.2.22.Final"
+netty-tcnative = "2.0.86.Final"
 kotlin = "2.3.21"
-httpcomponents = "5.6.1"
+httpcomponents = "5.6.6"
 
 [libraries]
 apache-commons-lang3 = "org.apache.commons:commons-lang3:3.20.0"
@@ -22,8 +22,8 @@ logstash-encoder = "net.logstash.logback:logstash-logback-encoder:9.0"
 
 janino = "org.codehaus.janino:janino:3.1.12"
 
-bouncycastle-prov = "org.bouncycastle:bcprov-jdk15on:1.70"
-bouncycastle-pkix = 'org.bouncycastle:bcpkix-jdk15on:1.70'
+bouncycastle-prov = "org.bouncycastle:bcprov-jdk15to18:1.87"
+bouncycastle-pkix = 'org.bouncycastle:bcpkix-jdk15to18:1.87'
 
 caffeine = "com.github.ben-manes.caffeine:caffeine:2.8.5"
 
@@ -69,6 +69,7 @@ mockserver-netty = "org.mock-server:mockserver-netty:5.15.0"
 
 mockito-kotlin = "org.mockito.kotlin:mockito-kotlin:6.3.0"
 
+netty-bom = { module = "io.netty:netty-bom", version.ref = "netty" }
 netty-common = { module = "io.netty:netty-common", version.ref = "netty" }
 netty-transport = { module = "io.netty:netty-transport", version.ref = "netty" }
 netty-handler-core = { module = "io.netty:netty-handler", version.ref = "netty" }
