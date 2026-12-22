@@ -62,6 +62,7 @@ dependencies {
     implementation libs.bundles.kotlin
 
     implementation libs.bundles.grpc
+    implementation platform(libs.netty.bom)
     implementation libs.bundles.netty
     implementation libs.zeromq
     implementation(libs.bundles.spring.framework)

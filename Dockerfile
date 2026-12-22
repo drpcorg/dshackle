@@ -1,3 +1,4 @@
 FROM eclipse-temurin:25
 
-RUN apt-get update -y && apt-get install -y libcurl4-openssl-dev libcjson-dev
+# Pick up Ubuntu security updates released after the base image was built
+RUN apt-get update -y && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
