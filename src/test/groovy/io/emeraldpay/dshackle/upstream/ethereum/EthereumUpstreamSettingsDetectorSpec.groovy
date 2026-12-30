@@ -316,4 +316,39 @@ class EthereumUpstreamSettingsDetectorSpec extends Specification {
             .expectComplete()
             .verify(Duration.ofSeconds(1))
     }
+
+    def "Hyperliquid testnet archive detection needs state at genesis and near the head"() {
+        given:
+        def zero = "0x0000000000000000000000000000000000000000"
+        def up = TestingCommons.upstream(
+                new ApiReaderMock().tap {
+                    answer("web3_clientVersion", [], "client/1.0")
+                    answer("eth_blockNumber", [], "0x4000000")
+                    answer("eth_getBalance", [zero, "0x208848d"], earliest)
+                    answer("eth_getBalance", [zero, "0x3ffd8f0"], recent)
+                    answer("eth_getBlockByNumber", ["pending", false], null)
+                }
+        )
+        def detector = new EthereumUpstreamSettingsDetector(up, Chain.HYPERLIQUID__TESTNET)
+
+        expect:
+        StepVerifier.create(detector.internalDetectLabels().filter { it.first == "archive" })
+                .expectNext(new Pair<String, String>("archive", expected))
+                .expectComplete()
+                .verify(Duration.ofSeconds(1))
+
+        where:
+        earliest | recent | expected
+        "0x0"    | "0x0"  | "true"
+        null     | "0x0"  | "false"
+        "0x0"    | null   | "false"
+    }
+
+    def "Hyperliquid mainnet still probes the default archive height"() {
+        expect:
+        def reader = new EthereumArchiveBlockNumberReader(new ApiReaderMock())
+        StepVerifier.create(reader.readEarliestBlock(Chain.HYPERLIQUID__MAINNET))
+                .expectNext("0x2710")
+                .verifyComplete()
+    }
 }
